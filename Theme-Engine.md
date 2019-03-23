@@ -181,4 +181,70 @@ data: [
 
 # Single Sign-On
 
-TODO: Client-side log in process
+In order to enable Single Sign-On on your theme, you need to include file provided by Engrave Auth service. Add following file in your theme header:
+
+`script(src='https://auth.engrave.website/sslo.js')`
+
+After that, you need to create three javascript functions that are called right after specific events:
+
+ * onLoad()
+ * onIdentification(operation)
+ * onLogout()
+
+### onLoad()
+Invoked when the script finishes loading the SSO. It is always after onIdentification but should be used to hide JWT token provided by Auth service (it's passed as a query parameter) and to authenticate
+
+Example:
+
+```
+function onLoad(){
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const token = urlParams.get('jwt');
+
+    if(token) {
+        sslssso.login(token); // try to identificate with received token
+        var url = [location.protocol, '//', location.host, location.pathname].join('');
+        window.location.replace(url); // redirect to hide query parameter
+    }
+}
+```
+
+### onIdentification(operation)
+
+Invoked after page load if you have a valid token or after new JWT correct identification (if page is still loaded). If you do not have identification token, this function is not executed. You probably want to save received token in localStorage or cookies if you want to use it in different file (it's necessary to provide JWT token as a header for some operations like comment or vote).
+
+```
+function onIdentification(operation){
+    const username = operation.payload.data.username;
+    const jwt = operation.jwt;
+
+    localStorage.setItem('aMZr1grXqFXbiRzmOGRM', jwt); // identificator might be random but you need it to get this again from different file
+
+    // interact with some UI elements to mark logged user
+    document.getElementById("nav-login").innerText = "Logout, @" + username;
+    document.getElementById("nav-login").href = "javascript:sslssso.logout();";
+
+    document.getElementById("login-box").style.display = "none";
+    document.getElementById("comment-form-modal").style.display = "block";
+}
+```
+
+### onLogout()
+
+Invoked when user logs out, should be used to remove stored token and mark that no user is logged in.
+
+```
+function onLogout(){
+
+    document.getElementById("nav-login").innerText = "Login";
+    document.getElementById("nav-login").href = "/login";
+
+    document.getElementById("login-box").style.display = "block";
+    document.getElementById("comment-form-modal").style.display = "none";
+
+    localStorage.removeItem('aMZr1grXqFXbiRzmOGRM');
+}
+```
+
+From now on, you should be able to log in and out using Steemconnect. Just redirect user to `/login` endpoint and after successful login, it should redirect you to previous location with `jwt` token as a query parameter. Use it in onLoad() function and execute `sslssso.login(token);` as in provided example. To logout, execute `sslssso.logout();`.
